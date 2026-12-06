@@ -318,7 +318,8 @@ class StockAlertNotificationServiceTest {
         service.evaluate();
 
         ArgumentCaptor<StockNotification> captor = ArgumentCaptor.forClass(StockNotification.class);
-        verify(stockNotificationRepository, times(1)).save(captor.capture());
+        // Se guarda la notificación dos veces: al crearla como PENDING y al marcarla como SENT
+        verify(stockNotificationRepository, times(2)).save(captor.capture());
         assertThat(captor.getValue().getAttemptCount()).isEqualTo(1);
         assertThat(savedNotification.getStatus()).isEqualTo(StockNotification.Status.SENT);
         assertThat(alert.getStatus()).isEqualTo(StockAlert.Status.NOTIFIED);

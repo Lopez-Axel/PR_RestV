@@ -2,32 +2,35 @@ spring:
   application:
     name: demo_pam
   mail:
-    host: smtp.gmail.com
-    port: 587
-    username: ${MAIL_USERNAME}
-    password: ${MAIL_PASSWORD}
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
   datasource:
-    url: jdbc:postgresql://localhost:5432/PR_RestV
-    username: postgres
-    password: "@stronomi@R7411"
+    url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:PR_RestV}
+    username: ${PGUSER:postgres}
+    password: ${PGPASSWORD:postgres}
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: ${JPA_SHOW_SQL:true}
 
 management:
+  health:
+    mail:
+      enabled: ${HEALTH_MAIL_ENABLED:false}
   endpoint:
     health:
-      show-details: always
+      show-details: ${HEALTH_SHOW_DETAILS:always}
 
 server:
-  port: 8080
+  port: ${PORT:8080}
 app:
   jwt:
-    secret: "dev-secret-demo-pam-cambiar-en-produccion-0123456789abcdef"
+    secret: "${JWT_SECRET:dev-secret-demo-pam-cambiar-en-produccion-0123456789abcdef}"
     access-expiration-ms: 900000000
     refresh-expiration-ms: 604800000
     otp-expiration-minutes: 10
