@@ -27,6 +27,6 @@ public class PaymentStatus extends AuditableEntity {
     private Boolean deleted = false;
 
     public enum PaymentStatusName {
-        PENDING, CONFIRMED, FAILED, EXPIRED
+        PENDING, CLOSED, CONFIRMED, FAILED, EXPIRED
     }
 }

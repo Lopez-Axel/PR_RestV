@@ -21,8 +21,8 @@ public final class DishMapper {
         return switch (role) {
             case WAITER -> new DishDTO(
                     dish.getId(), dish.getName(), dish.getDescription(),
-                    null, null, dish.getSellingPrice(), dish.getAvailable(),
-                    null, null, null, null,
+                    null, null, dish.getSellingPrice(),dish.getAvailable(),
+                    dish.getImageUrl(), null, null, null,
                     dish.getCreatedAt(), dish.getUpdatedAt(),
                     com.example.demo_pam.dto.response.AuditUserDTO.from(dish.getCreatedBy()),
                     com.example.demo_pam.dto.response.AuditUserDTO.from(dish.getUpdatedBy()));

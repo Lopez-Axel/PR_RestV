@@ -101,7 +101,7 @@ public class PaymentController {
     @PreAuthorize("hasAuthority('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
-        paymentService.softDelete(id);
+        paymentService.hardDeletePayment(id);
         return ResponseEntity.noContent().build();
     }
 }

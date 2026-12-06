@@ -225,6 +225,17 @@ public class PaymentService {
         paymentRepository.save(payment);
     }
 
+    // La transacción evita dejar detalles o pagos parcialmente eliminados
+    @Transactional
+    public void hardDeletePayment(UUID paymentId) {
+        Payment payment = getPayment(paymentId);
+        if (payment.getPaymentStatus().getName() == PaymentStatus.PaymentStatusName.CONFIRMED) {
+            throw new InvalidOrderException("No se puede eliminar un pago confirmado");
+        }
+        paymentDetailRepository.deleteAll(paymentDetailRepository.findByPaymentId(paymentId));
+        paymentRepository.delete(payment);
+    }
+
     // Recibo imprimible: solo los pagos confirmados tienen folio asignado
     @Transactional
     public PaymentReceiptResponse getReceipt(UUID paymentId) {
