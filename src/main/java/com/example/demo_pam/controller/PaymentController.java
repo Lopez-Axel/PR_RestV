@@ -39,7 +39,7 @@ public class PaymentController {
     }
 
     // Crea la parte "el resto": cubre las líneas aún no cobradas de la orden SERVED
-    @PreAuthorize("hasAnyAuthority('WAITER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('CAJA', 'WAITER', 'ADMIN')")
     @PostMapping
     public PaymentResponse create(@Valid @RequestBody PaymentCreateRequest request,
                                   @AuthenticationPrincipal AppUserPrincipal principal) {
@@ -47,7 +47,7 @@ public class PaymentController {
     }
 
     // Divide la cuenta en una parte por persona, cada una con sus líneas y su QR propio
-    @PreAuthorize("hasAnyAuthority('WAITER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('CAJA', 'WAITER', 'ADMIN')")
     @PostMapping("/split/{orderId}")
     public List<PaymentResponse> split(@PathVariable UUID orderId,
                                        @Valid @RequestBody SplitPaymentRequest request,
@@ -55,6 +55,7 @@ public class PaymentController {
         return paymentService.createSplit(orderId, request, principal.getUser());
     }
 
+    @PreAuthorize("hasAnyAuthority('CAJA', 'WAITER', 'ADMIN')")
     @GetMapping
     public Page<PaymentResponse> findAll(@RequestParam(required = false) PaymentStatus.PaymentStatusName status,
                                          @PageableDefault(size = 20) Pageable pageable) {
@@ -64,18 +65,20 @@ public class PaymentController {
         return paymentService.findAll(pageable);
     }
 
+    @PreAuthorize("hasAnyAuthority('CAJA', 'WAITER', 'ADMIN')")
     @GetMapping("/{id}")
     public PaymentResponse findById(@PathVariable UUID id) {
         return paymentService.findById(id);
     }
 
+    @PreAuthorize("hasAnyAuthority('CAJA', 'WAITER', 'ADMIN')")
     @GetMapping("/order/{orderId}")
     public List<PaymentResponse> findByOrder(@PathVariable UUID orderId) {
         return paymentService.listByOrder(orderId);
     }
 
     // Confirma efectivo/QR estático (WAITER o ADMIN); las transferencias se confirman por callback del banco
-    @PreAuthorize("hasAnyAuthority('WAITER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('CAJA', 'WAITER', 'ADMIN')")
     @PatchMapping("/{id}/confirm")
     public PaymentResponse confirm(@PathVariable UUID id,
                                    @Valid @RequestBody PaymentConfirmRequest request,
@@ -84,7 +87,7 @@ public class PaymentController {
     }
 
     // Marca un intento como fallido: queda el registro pero el QR deja de ser válido
-    @PreAuthorize("hasAnyAuthority('WAITER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('CAJA', 'WAITER', 'ADMIN')")
     @PatchMapping("/{id}/fail")
     public PaymentResponse fail(@PathVariable UUID id,
                                 @AuthenticationPrincipal AppUserPrincipal principal) {
@@ -92,7 +95,7 @@ public class PaymentController {
     }
 
     // Recibo imprimible en JSON (folio secuencial); el encabezado del local lo agrega el frontend
-    @PreAuthorize("hasAnyAuthority('WAITER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('CAJA', 'WAITER', 'ADMIN')")
     @GetMapping("/{id}/receipt")
     public PaymentReceiptResponse receipt(@PathVariable UUID id) {
         return paymentService.getReceipt(id);

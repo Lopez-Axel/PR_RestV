@@ -40,7 +40,7 @@ public class User {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private Role role = Role.WAITER;
+    private Role role = Role.CLIENTE;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -66,6 +66,6 @@ public class User {
     }
 
     public enum Role {
-        WAITER, ADMIN, CHEF
+        CLIENTE, CAJA, WAITER, ADMIN, CHEF
     }
 }

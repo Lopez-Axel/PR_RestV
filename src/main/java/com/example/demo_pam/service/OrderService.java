@@ -12,6 +12,7 @@ import com.example.demo_pam.repository.OrderRepository;
 import com.example.demo_pam.repository.RestaurantTableRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,13 +36,17 @@ public class OrderService {
     private final TableStatusService tableStatusService;
     private final OrderStatusSseService sseService;
 
-    public OrderService(OrderRepository orderRepository,
+    private final CajaService cajaService;
+
+    public OrderService(CajaService cajaService,
+                        OrderRepository orderRepository,
                         RestaurantTableRepository restaurantTableRepository,
                         MenuDishService menuDishService,
                         OrderStatusService orderStatusService,
                         TableStatusUpdateService tableStatusUpdateService,
                         TableStatusService tableStatusService,
                         OrderStatusSseService sseService) {
+        this.cajaService = cajaService;
         this.orderRepository = orderRepository;
         this.restaurantTableRepository = restaurantTableRepository;
         this.menuDishService = menuDishService;
@@ -54,6 +59,7 @@ public class OrderService {
     // Crea el pedido en una sola transacción: valida mesa, platos en menú activo y marca la mesa OCCUPIED
     @Transactional
     public OrderResponse createOrder(OrderCreateRequest request, User user) {
+        cajaService.requireOpenForOperation();
         RestaurantTable table = getTable(request.tableId());
         if (orderRepository.existsByTableIdAndOrderStatus_NameNotIn(table.getId(), OPEN_EXCLUDED)) {
             throw new InvalidOrderException("La mesa " + table.getNumber() +
@@ -79,7 +85,9 @@ public class OrderService {
     // Agrega un plato a un pedido existente y abierto
     @Transactional
     public OrderDetailResponse addDetail(UUID orderId, OrderDetailCreateRequest dto, User user) {
+        cajaService.requireOpenForOperation();
         Order order = getOrder(orderId);
+        requireAccess(order, user);
         requireOpen(order);
         OrderDetail detail = buildDetail(order, dto);
         order.getOrderDetails().add(detail);
@@ -91,6 +99,7 @@ public class OrderService {
     // Cambia el estado; CLOSED solo puede originarse desde el pago
     @Transactional
     public OrderResponse updateStatus(UUID orderId, OrderStatusUpdateRequest request, User user) {
+        cajaService.requireOpenForOperation();
         Order order = getOrder(orderId);
         requireOpen(order);
         if (request.statusName() == OrderStatus.OrderStatusName.CLOSED) {
@@ -105,6 +114,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse cancel(UUID orderId, User user) {
+        cajaService.requireOpenForOperation();
         Order order = getOrder(orderId);
         requireOpen(order);
         order.setOrderStatus(orderStatusService.findByName(OrderStatus.OrderStatusName.CANCELLED));
@@ -117,6 +127,7 @@ public class OrderService {
     // Borrado lógico por ADMIN: el pedido deja de listarse pero conserva su fila
     @Transactional
     public void softDelete(UUID orderId) {
+        cajaService.requireOpenForOperation();
         Order order = getOrder(orderId);
         order.setDeleted(true);
         orderRepository.save(order);
@@ -124,8 +135,10 @@ public class OrderService {
 
     // Lecturas con transacción de solo lectura: el mapeo a OrderResponse toca asociaciones lazy
     @Transactional(readOnly = true)
-    public OrderResponse findById(UUID orderId) {
-        return OrderResponse.from(getOrder(orderId));
+    public OrderResponse findById(UUID orderId, User user) {
+        Order order = getOrder(orderId);
+        requireAccess(order, user);
+        return OrderResponse.from(order);
     }
 
     @Transactional(readOnly = true)
@@ -145,8 +158,9 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrderDetailResponse> listDetails(UUID orderId) {
+    public List<OrderDetailResponse> listDetails(UUID orderId, User user) {
         Order order = getOrder(orderId);
+        requireAccess(order, user);
         return order.getOrderDetails().stream().map(OrderDetailResponse::from).toList();
     }
 
@@ -177,6 +191,12 @@ public class OrderService {
     private RestaurantTable getTable(UUID tableId) {
         return restaurantTableRepository.findById(tableId)
                 .orElseThrow(() -> new ResourceNotFoundException("Mesa no encontrada: " + tableId));
+    }
+
+    private void requireAccess(Order order, User user) {
+        if (user.getRole() == User.Role.CLIENTE && !order.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException("No podés acceder a pedidos de otros clientes");
+        }
     }
 
     private void requireOpen(Order order) {

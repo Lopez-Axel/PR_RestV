@@ -19,7 +19,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/order-details")
 // Solo el personal de operación puede modificar detalles de pedidos
-@PreAuthorize("hasAnyAuthority('WAITER', 'ADMIN')")
+@PreAuthorize("hasAnyAuthority('CAJA', 'WAITER', 'ADMIN')")
 public class OrderDetailController {
 
     private final OrderDetailService orderDetailService;

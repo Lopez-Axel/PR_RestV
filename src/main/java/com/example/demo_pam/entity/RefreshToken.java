@@ -35,6 +35,9 @@ public class RefreshToken {
     @Column(name = "ip_address")
     private String ipAddress;
 
+    @Column(name = "session_started_at", updatable = false)
+    private Instant sessionStartedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +26,12 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Query("select coalesce(sum(p.amount), 0) from Payment p where p.order.id = :orderId and p.paymentStatus.name = :status and p.deleted = false")
     BigDecimal sumAmountByOrderIdAndPaymentStatusName(@Param("orderId") UUID orderId,
                                                       @Param("status") PaymentStatus.PaymentStatusName status);
+
+    // Monto cobrado en un rango de tiempo; derivado no alcanza para un agregado
+    @Query("select coalesce(sum(p.amount), 0) from Payment p where p.paymentStatus.name = :status and p.paymentDate between :from and :to and p.deleted = false")
+    BigDecimal sumAmountByPaymentStatusNameAndPaymentDateBetween(@Param("status") PaymentStatus.PaymentStatusName status,
+                                                                 @Param("from") Instant from,
+                                                                 @Param("to") Instant to);
 
     long countByPaymentStatusId(UUID paymentStatusId);
 }

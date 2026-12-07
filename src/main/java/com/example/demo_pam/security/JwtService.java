@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
 @Service
@@ -23,12 +25,13 @@ public class JwtService {
         this.accessExpirationMs = accessExpirationMs;
     }
 
-    public String generateAccessToken(com.example.demo_pam.entity.User user) {
+    public String generateAccessToken(com.example.demo_pam.entity.User user, Instant sessionStartedAt) {
         Date now = new Date();
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("uid", user.getId().toString())
                 .claim("role", user.getRole().name())
+                .claim("sessionStartedAt", sessionStartedAt == null ? null : sessionStartedAt.truncatedTo(ChronoUnit.MILLIS).toEpochMilli())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + accessExpirationMs))
                 .signWith(signingKey)
@@ -37,6 +40,11 @@ public class JwtService {
 
     public String extractUsername(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    public Instant extractSessionStartedAt(String token) {
+        Long timestamp = parseClaims(token).get("sessionStartedAt", Long.class);
+        return timestamp == null ? null : Instant.ofEpochMilli(timestamp);
     }
 
     public boolean isValid(String token) {

@@ -68,7 +68,7 @@ public class RestaurantTableController {
     }
 
     // Actualiza el estado y registra el histórico con el usuario autenticado (ADMIN o WAITER)
-    @PreAuthorize("hasAnyAuthority('ADMIN', 'WAITER')")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'CAJA', 'WAITER')")
     @PutMapping("/{id}/status")
     public RestaurantTableResponse updateStatus(@PathVariable UUID id,
             @Valid @RequestBody UpdateTableStatusRequest request,

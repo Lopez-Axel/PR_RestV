@@ -27,11 +27,15 @@ public class RestaurantTableService {
     private final SeatService seatService;
     private final TableStatusUpdateService tableStatusUpdateService;
 
-    public RestaurantTableService(RestaurantTableRepository restaurantTableRepository,
+    private final CajaService cajaService;
+
+    public RestaurantTableService(CajaService cajaService,
+                                  RestaurantTableRepository restaurantTableRepository,
                                   TableStatusHistoryRepository historyRepository,
                                   TableStatusService tableStatusService,
                                   SeatService seatService,
                                   TableStatusUpdateService tableStatusUpdateService) {
+        this.cajaService = cajaService;
         this.restaurantTableRepository = restaurantTableRepository;
         this.historyRepository = historyRepository;
         this.tableStatusService = tableStatusService;
@@ -42,6 +46,7 @@ public class RestaurantTableService {
     // Crea la mesa con estado AVAILABLE y genera sus sillas dentro de la misma transacción
     @Transactional
     public RestaurantTableResponse create(RestaurantTableRequest request) {
+        cajaService.requireOpenForOperation();
         RestaurantTable table = new RestaurantTable();
         table.setNumber(request.number());
         table.setCapacity(request.capacity());
@@ -64,6 +69,7 @@ public class RestaurantTableService {
     // Valida AVAILABLE dentro del service porque la entidad no está cargada en el punto de @PreAuthorize
     @Transactional
     public RestaurantTableResponse update(UUID id, RestaurantTableRequest request) {
+        cajaService.requireOpenForOperation();
         RestaurantTable table = getTable(id);
         requireAvailable(table);
         RestaurantTableResponse response = updateCapacityAndNumber(table, request.number(), request.capacity());
@@ -84,6 +90,7 @@ public class RestaurantTableService {
 
     @Transactional
     public void delete(UUID id) {
+        cajaService.requireOpenForOperation();
         RestaurantTable table = getTable(id);
         requireAvailable(table);
         restaurantTableRepository.delete(table);
@@ -92,6 +99,7 @@ public class RestaurantTableService {
     // Actualiza el estado de una mesa y persiste el histórico con el usuario autenticado
     @Transactional
     public RestaurantTableResponse updateStatus(UUID id, UpdateTableStatusRequest request, User changedBy) {
+        cajaService.requireOpenForOperation();
         RestaurantTable table = getTable(id);
         TableStatus status = tableStatusService.findById(request.statusId());
         return tableStatusUpdateService.updateStatus(table, status, changedBy);

@@ -56,7 +56,10 @@ public class PaymentService {
 
     private byte[] staticQrImageCache;
 
-    public PaymentService(PaymentRepository paymentRepository,
+    private final CajaService cajaService;
+
+    public PaymentService(CajaService cajaService,
+                          PaymentRepository paymentRepository,
                           OrderRepository orderRepository,
                           OrderDetailRepository orderDetailRepository,
                           PaymentDetailRepository paymentDetailRepository,
@@ -69,6 +72,7 @@ public class PaymentService {
                           BankPaymentProvider bankPaymentProvider,
                           @Value("${app.payment.static-qr-image}") String staticQrImagePath,
                           @Value("${app.payment.qr-expiration-minutes:10}") int expirationMinutes) {
+        this.cajaService = cajaService;
         this.paymentRepository = paymentRepository;
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
@@ -87,6 +91,7 @@ public class PaymentService {
     // Crea la parte "el resto": cubre todas las líneas aún no cobradas de la orden
     @Transactional
     public PaymentResponse createPayment(PaymentCreateRequest request, User user) {
+        cajaService.requireOpenForOperation();
         Order order = findServedOrder(request.orderId());
         List<OrderDetail> uncovered = uncoveredLines(order.getId());
         if (uncovered.isEmpty()) {
@@ -100,6 +105,7 @@ public class PaymentService {
     // Divide la cuenta en una parte por persona; cada parte recibe líneas disjuntas y su propio QR
     @Transactional
     public List<PaymentResponse> createSplit(UUID orderId, SplitPaymentRequest request, User user) {
+        cajaService.requireOpenForOperation();
         Order order = findServedOrder(orderId);
         List<OrderDetail> uncovered = uncoveredLines(order.getId());
         if (uncovered.isEmpty()) {
@@ -133,6 +139,7 @@ public class PaymentService {
     // (el fallback manual de TRANSFER queda reservado al ADMIN)
     @Transactional
     public PaymentResponse confirmPayment(UUID paymentId, String payeeName, String bankReference, User user) {
+        cajaService.requireOpenForOperation();
         Payment payment = getPayment(paymentId);
         if (payment.getPaymentMethod() == Payment.PaymentMethod.TRANSFER && user.getRole() != User.Role.ADMIN) {
             throw new AccessDeniedException("Solo el ADMIN confirma transferencias manualmente");
@@ -203,6 +210,7 @@ public class PaymentService {
     // Marca explícitamente un intento de pago como fallido (libera sus líneas para re-emitir la parte)
     @Transactional
     public PaymentResponse failPayment(UUID paymentId, User user) {
+        cajaService.requireOpenForOperation();
         Payment payment = getPayment(paymentId);
         expireIfNeeded(payment);
         if (payment.getPaymentStatus().getName() == PaymentStatus.PaymentStatusName.EXPIRED) {
@@ -217,6 +225,7 @@ public class PaymentService {
     // Soft delete: un pago confirmado es evidencia contable y no se puede quitar del historial
     @Transactional
     public void softDelete(UUID paymentId) {
+        cajaService.requireOpenForOperation();
         Payment payment = getPayment(paymentId);
         if (payment.getPaymentStatus().getName() == PaymentStatus.PaymentStatusName.CONFIRMED) {
             throw new InvalidOrderException("No se puede eliminar un pago confirmado");
@@ -228,6 +237,7 @@ public class PaymentService {
     // La transacción evita dejar detalles o pagos parcialmente eliminados
     @Transactional
     public void hardDeletePayment(UUID paymentId) {
+        cajaService.requireOpenForOperation();
         Payment payment = getPayment(paymentId);
         if (payment.getPaymentStatus().getName() == PaymentStatus.PaymentStatusName.CONFIRMED) {
             throw new InvalidOrderException("No se puede eliminar un pago confirmado");

@@ -116,8 +116,9 @@ public class AuthService {
         if (user.getStatus() != User.UserStatus.ACTIVE) {
             throw new IllegalArgumentException("La cuenta aún no está verificada");
         }
-        String accessToken = jwtService.generateAccessToken(user);
-        String refreshToken = issueRefreshToken(user);
+        Instant sessionStartedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        String accessToken = jwtService.generateAccessToken(user, sessionStartedAt);
+        String refreshToken = issueRefreshToken(user, sessionStartedAt);
         return buildAuthResponse(accessToken, refreshToken, user);
     }
 
@@ -131,17 +132,19 @@ public class AuthService {
         }
         stored.setRevokedAt(Instant.now());
 
-        String accessToken = jwtService.generateAccessToken(stored.getUser());
-        String refreshToken = issueRefreshToken(stored.getUser());
+        Instant sessionStartedAt = stored.getSessionStartedAt();
+        String accessToken = jwtService.generateAccessToken(stored.getUser(), sessionStartedAt);
+        String refreshToken = issueRefreshToken(stored.getUser(), sessionStartedAt);
         return buildAuthResponse(accessToken, refreshToken, stored.getUser());
     }
 
-    private String issueRefreshToken(User user) {
+    private String issueRefreshToken(User user, Instant sessionStartedAt) {
         byte[] randomBytes = new byte[32];
         SECURE_RANDOM.nextBytes(randomBytes);
         String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
         RefreshToken entity = new RefreshToken();
         entity.setUser(user);
+        entity.setSessionStartedAt(sessionStartedAt);
         entity.setTokenHash(sha256Hex(raw));
         entity.setExpiresAt(Instant.now().plusMillis(refreshExpirationMs));
         refreshTokenRepository.save(entity);

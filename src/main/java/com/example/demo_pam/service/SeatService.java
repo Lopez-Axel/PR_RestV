@@ -19,7 +19,11 @@ public class SeatService {
     private final SeatRepository seatRepository;
     private final TableStatusSseService sseService;
 
-    public SeatService(SeatRepository seatRepository, TableStatusSseService sseService) {
+    private final CajaService cajaService;
+
+    public SeatService(CajaService cajaService,
+                       SeatRepository seatRepository, TableStatusSseService sseService) {
+        this.cajaService = cajaService;
         this.seatRepository = seatRepository;
         this.sseService = sseService;
     }
@@ -33,6 +37,7 @@ public class SeatService {
     // Cambia la ocupación de una silla de la mesa indicada y notifica por SSE
     @Transactional
     public SeatResponse updateOccupied(UUID tableId, UUID seatId, Boolean occupied) {
+        cajaService.requireOpenForOperation();
         Seat seat = findById(seatId);
         if (!seat.getTable().getId().equals(tableId)) {
             throw new ResourceNotFoundException(

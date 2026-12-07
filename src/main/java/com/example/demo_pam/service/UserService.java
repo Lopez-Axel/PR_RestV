@@ -49,6 +49,13 @@ public class UserService {
         return UserResponse.from(userRepository.save(user));
     }
 
+    public UserResponse updateRole(UUID id, User.Role role) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + id));
+        user.setRole(role);
+        return UserResponse.from(userRepository.save(user));
+    }
+
     public void delete(UUID id) {
         if (!userRepository.existsById(id)) {
             throw new ResourceNotFoundException("Usuario no encontrado: " + id);

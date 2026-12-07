@@ -25,6 +25,8 @@ import static org.mockito.Mockito.when;
 class RestaurantTableServiceTest {
 
     @Mock
+    private CajaService cajaService;
+    @Mock
     private RestaurantTableRepository restaurantTableRepository;
     @Mock
     private TableStatusHistoryRepository historyRepository;

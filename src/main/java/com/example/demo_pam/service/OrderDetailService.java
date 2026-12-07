@@ -29,10 +29,14 @@ public class OrderDetailService {
     private final MenuDishService menuDishService;
     private final OrderStatusSseService orderStatusSseService;
 
-    public OrderDetailService(OrderDetailRepository orderDetailRepository,
+    private final CajaService cajaService;
+
+    public OrderDetailService(CajaService cajaService,
+                              OrderDetailRepository orderDetailRepository,
                               PaymentDetailRepository paymentDetailRepository,
                               MenuDishService menuDishService,
                               OrderStatusSseService orderStatusSseService) {
+        this.cajaService = cajaService;
         this.orderDetailRepository = orderDetailRepository;
         this.paymentDetailRepository = paymentDetailRepository;
         this.menuDishService = menuDishService;
@@ -40,6 +44,7 @@ public class OrderDetailService {
     }
 
     public OrderDetailResponse update(UUID detailId, OrderDetailUpdateRequest request) {
+        cajaService.requireOpenForOperation();
         if (request == null || request.dishId() == null) {
             throw new InvalidOrderException("El plato es obligatorio");
         }
@@ -65,6 +70,7 @@ public class OrderDetailService {
     }
 
     public void delete(UUID detailId) {
+        cajaService.requireOpenForOperation();
         OrderDetail detail = getEditableDetail(detailId);
         Order order = detail.getOrder();
         order.getOrderDetails().remove(detail);
@@ -72,10 +78,12 @@ public class OrderDetailService {
     }
 
     public OrderDetailResponse increaseQuantity(UUID detailId) {
+        cajaService.requireOpenForOperation();
         return adjustQuantity(detailId, true);
     }
 
     public OrderDetailResponse decreaseQuantity(UUID detailId) {
+        cajaService.requireOpenForOperation();
         return adjustQuantity(detailId, false);
     }
 
