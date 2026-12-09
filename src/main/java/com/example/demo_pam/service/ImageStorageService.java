@@ -13,7 +13,7 @@ import java.util.UUID;
 @Service
 public class ImageStorageService {
 
-    private static final long MAX_SIZE_BYTES = 5 * 1024 * 1024;
+    private static final long MAX_SIZE_BYTES = 15 * 1024 * 1024;
 
     private final Path uploadDir;
 
@@ -30,7 +30,7 @@ public class ImageStorageService {
             throw new IllegalArgumentException("El archivo debe ser una imagen");
         }
         if (file.getSize() > MAX_SIZE_BYTES) {
-            throw new IllegalArgumentException("La imagen supera el tamaño máximo de 5MB");
+            throw new IllegalArgumentException("La imagen supera el tamaño máximo de 15 MB");
         }
         try {
             Files.createDirectories(uploadDir);

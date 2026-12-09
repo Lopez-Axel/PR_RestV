@@ -131,7 +131,7 @@ public class StockAlertNotificationService {
             return null;
         }
         if (!stockAlertEmailService.isAvailable()) {
-            log.error("[STOCK-ALERT] SMTP no disponible; no se enviará la alerta de {} ingrediente(s) con stock bajo",
+            log.error("[STOCK-ALERT] Brevo no configurado; no se enviará la alerta de {} ingrediente(s) con stock bajo",
                     openAlerts.size());
             return null;
         }

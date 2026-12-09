@@ -56,12 +56,12 @@ public class OrderService {
         this.sseService = sseService;
     }
 
-    // Crea el pedido en una sola transacción: valida mesa, platos en menú activo y marca la mesa OCCUPIED
+    // Crea el pedido en una sola transacción: valida los platos en el menú activo y ocupa la mesa si está asignada
     @Transactional
     public OrderResponse createOrder(OrderCreateRequest request, User user) {
         cajaService.requireOpenForOperation();
-        RestaurantTable table = getTable(request.tableId());
-        if (orderRepository.existsByTableIdAndOrderStatus_NameNotIn(table.getId(), OPEN_EXCLUDED)) {
+        RestaurantTable table = request.tableId() == null ? null : getTable(request.tableId());
+        if (table != null && orderRepository.existsByTableIdAndOrderStatus_NameNotIn(table.getId(), OPEN_EXCLUDED)) {
             throw new InvalidOrderException("La mesa " + table.getNumber() +
                     " ya tiene un pedido abierto: agregue platos al pedido actual");
         }
@@ -75,8 +75,10 @@ public class OrderService {
         request.details().forEach(dto -> order.getOrderDetails().add(buildDetail(order, dto)));
 
         Order saved = orderRepository.save(order);
-        tableStatusUpdateService.updateStatus(table,
-                tableStatusService.findByName(TableStatus.TableStatusName.OCCUPIED), user);
+        if (table != null) {
+            tableStatusUpdateService.updateStatus(table,
+                    tableStatusService.findByName(TableStatus.TableStatusName.OCCUPIED), user);
+        }
         OrderResponse response = OrderResponse.from(saved);
         sseService.broadcast(response);
         return response;

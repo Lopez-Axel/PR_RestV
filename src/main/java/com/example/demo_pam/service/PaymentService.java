@@ -107,6 +107,9 @@ public class PaymentService {
     public List<PaymentResponse> createSplit(UUID orderId, SplitPaymentRequest request, User user) {
         cajaService.requireOpenForOperation();
         Order order = findServedOrder(orderId);
+        if (order.getTable() == null) {
+            throw new BusinessRuleViolationException("El pedido directo se debe pagar en una sola cuenta");
+        }
         List<OrderDetail> uncovered = uncoveredLines(order.getId());
         if (uncovered.isEmpty()) {
             throw new BusinessRuleViolationException("El pedido ya fue pagado");
@@ -182,8 +185,10 @@ public class PaymentService {
             order.setOrderStatus(orderStatusService.findByName(OrderStatus.OrderStatusName.CLOSED));
             Order saved = orderRepository.save(order);
             orderStatusSseService.broadcast(OrderResponse.from(saved));
-            tableStatusUpdateService.updateStatus(order.getTable(),
-                    tableStatusService.findByName(TableStatus.TableStatusName.AVAILABLE), changedBy);
+            if (order.getTable() != null) {
+                tableStatusUpdateService.updateStatus(order.getTable(),
+                        tableStatusService.findByName(TableStatus.TableStatusName.AVAILABLE), changedBy);
+            }
         }
         return PaymentResponse.from(payment);
     }

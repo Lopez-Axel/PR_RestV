@@ -1,6 +1,7 @@
 package com.example.demo_pam.dto.response;
 
 import com.example.demo_pam.entity.Order;
+import com.example.demo_pam.entity.RestaurantTable;
 import com.example.demo_pam.entity.User;
 
 import java.math.BigDecimal;
@@ -26,6 +27,7 @@ public record OrderResponse(
 ) {
 
     public static OrderResponse from(Order order) {
+        RestaurantTable table = order.getTable();
         User user = order.getUser();
         String waiterName = user == null ? null
                 : (user.getFirstName() + " " + user.getLastName()).trim();
@@ -34,8 +36,8 @@ public record OrderResponse(
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return new OrderResponse(
                 order.getId(),
-                order.getTable().getId(),
-                order.getTable().getNumber(),
+                table == null ? null : table.getId(),
+                table == null ? null : table.getNumber(),
                 user == null ? null : user.getId(),
                 waiterName,
                 order.getOrderStatus().getName().name(),

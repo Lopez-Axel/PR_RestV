@@ -1,6 +1,7 @@
 package com.example.demo_pam.dto.response;
 
 import com.example.demo_pam.entity.Payment;
+import com.example.demo_pam.entity.RestaurantTable;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -24,11 +25,12 @@ public record PaymentReceiptResponse(
 ) {
 
     public static PaymentReceiptResponse from(Payment payment) {
+        RestaurantTable table = payment.getOrder().getTable();
         return new PaymentReceiptResponse(
                 payment.getReceiptNumber() == null ? null : "REC-%06d".formatted(payment.getReceiptNumber()),
                 payment.getId(),
                 payment.getOrder().getId(),
-                payment.getOrder().getTable().getNumber(),
+                table == null ? null : table.getNumber(),
                 payment.getPayeeName(),
                 payment.getPaymentMethod(),
                 payment.getPaymentStatus().getName().name(),

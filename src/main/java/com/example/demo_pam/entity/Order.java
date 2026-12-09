@@ -23,7 +23,7 @@ public class Order extends AuditableEntity {
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "table_id", nullable = false)
+    @JoinColumn(name = "table_id")
     private RestaurantTable table;
 
     @ManyToOne(fetch = FetchType.LAZY)

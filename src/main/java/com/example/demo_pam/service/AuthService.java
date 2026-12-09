@@ -16,10 +16,7 @@ import com.example.demo_pam.repository.UserRepository;
 import com.example.demo_pam.security.JwtService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -33,6 +30,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 
 @Service
 public class AuthService {
@@ -45,24 +43,27 @@ public class AuthService {
     private final OtpVerificationRepository otpVerificationRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final ObjectProvider<JavaMailSender> mailSenderProvider;
+    private final BrevoEmailService brevoEmailService;
     private final long refreshExpirationMs;
     private final long otpExpirationMinutes;
+    private final boolean otpConsoleEnabled;
 
     public AuthService(UserRepository userRepository,
                        RefreshTokenRepository refreshTokenRepository,
                        OtpVerificationRepository otpVerificationRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       ObjectProvider<JavaMailSender> mailSenderProvider,
+                       BrevoEmailService brevoEmailService,
                        @Value("${app.jwt.refresh-expiration-ms}") long refreshExpirationMs,
-                       @Value("${app.jwt.otp-expiration-minutes}") long otpExpirationMinutes) {
+                       @Value("${app.jwt.otp-expiration-minutes}") long otpExpirationMinutes,
+                       @Value("${app.brevo.otp-console-enabled}") boolean otpConsoleEnabled) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.otpVerificationRepository = otpVerificationRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
-        this.mailSenderProvider = mailSenderProvider;
+        this.brevoEmailService = brevoEmailService;
+        this.otpConsoleEnabled = otpConsoleEnabled;
         this.refreshExpirationMs = refreshExpirationMs;
         this.otpExpirationMinutes = otpExpirationMinutes;
     }
@@ -157,20 +158,16 @@ public class AuthService {
     }
 
     private void deliverOtp(String email, String code) {
-        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
-        if (mailSender == null) {
-            log.info("[OTP] SMTP no configurado; código de verificación para {}: {}", email, code);
+        if (otpConsoleEnabled && !brevoEmailService.isAvailable()) {
+            log.info("[OTP] Código de verificación local para {}: {}", email, code);
             return;
         }
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setTo(email);
-        message.setSubject("Tu código de verificación");
-        message.setText("Tu código de verificación es: " + code
-                + "\nVence en " + otpExpirationMinutes + " minutos.");
         try {
-            mailSender.send(message);
-        } catch (Exception e) {
-            log.error("[OTP] Falló el envío del email a {}: {}", email, e.getMessage());
+            brevoEmailService.send(List.of(email), "Tu código de verificación",
+                    "Tu código de verificación es: " + code
+                            + "\nVence en " + otpExpirationMinutes + " minutos.", false);
+        } catch (IllegalStateException e) {
+            log.error("[OTP] Falló el envío del código de verificación: {}", e.getMessage());
             throw new IllegalStateException("No se pudo enviar el código de verificación", e);
         }
     }

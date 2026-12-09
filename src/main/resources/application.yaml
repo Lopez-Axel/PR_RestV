@@ -1,14 +1,10 @@
 spring:
   application:
     name: demo_pam
-  mail:
-    host: ${MAIL_HOST:smtp.gmail.com}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
-    properties:
-      mail.smtp.auth: true
-      mail.smtp.starttls.enable: true
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 16MB
   datasource:
     url: jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:PR_RestV}
     username: ${PGUSER:postgres}
@@ -19,9 +15,6 @@ spring:
     show-sql: ${JPA_SHOW_SQL:true}
 
 management:
-  health:
-    mail:
-      enabled: ${HEALTH_MAIL_ENABLED:false}
   endpoint:
     health:
       show-details: ${HEALTH_SHOW_DETAILS:always}
@@ -29,6 +22,10 @@ management:
 server:
   port: ${PORT:8080}
 app:
+  brevo:
+    sender-email: ${BREVO_EMAIL:}
+    api-key: ${BREVO_API_KEY:}
+    otp-console-enabled: ${OTP_CONSOLE_ENABLED:false}
   jwt:
     secret: "${JWT_SECRET:dev-secret-demo-pam-cambiar-en-produccion-0123456789abcdef}"
     access-expiration-ms: 900000000

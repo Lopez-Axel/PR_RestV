@@ -4,18 +4,13 @@ import com.example.demo_pam.entity.StockNotification;
 import com.example.demo_pam.entity.StockNotificationItem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.HtmlUtils;
 
-import jakarta.mail.internet.MimeMessage;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -28,27 +23,23 @@ public class StockAlertEmailService {
     private static final DateTimeFormatter EVALUATION_DATE =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC);
 
-    private final ObjectProvider<JavaMailSender> mailSenderProvider;
-    private final String fromAddress;
+    private final BrevoEmailService brevoEmailService;
 
-    public StockAlertEmailService(ObjectProvider<JavaMailSender> mailSenderProvider,
-                                  @Value("${spring.mail.username:}") String fromAddress) {
-        this.mailSenderProvider = mailSenderProvider;
-        this.fromAddress = fromAddress;
+    public StockAlertEmailService(BrevoEmailService brevoEmailService) {
+        this.brevoEmailService = brevoEmailService;
     }
 
     public boolean isAvailable() {
-        return mailSenderProvider.getIfAvailable() != null;
+        return brevoEmailService.isAvailable();
     }
 
     public SendResult send(StockNotification notification, List<StockNotificationItem> items) {
-        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
-        if (mailSender == null) {
-            log.error("[STOCK-ALERT] SMTP no disponible (JavaMailSender no configurado); no se envía la notificación {}", notification.getId());
-            return new SendResult(false, "SMTP no disponible");
+        if (!isAvailable()) {
+            log.error("[STOCK-ALERT] Brevo no configurado; no se envía la notificación {}", notification.getId());
+            return new SendResult(false, "Brevo no configurado");
         }
-        String[] recipients = parseRecipients(notification.getRecipient());
-        if (recipients.length == 0) {
+        List<String> recipients = parseRecipients(notification.getRecipient());
+        if (recipients.isEmpty()) {
             log.error("[STOCK-ALERT] Destinatario no configurado; no se envía la notificación {}", notification.getId());
             return new SendResult(false, "Destinatario no configurado");
         }
@@ -57,18 +48,9 @@ public class StockAlertEmailService {
                     .sorted(Comparator.comparing(StockNotificationItem::getIngredientName))
                     .toList();
             Instant evaluatedAt = Instant.now();
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(
-                    message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, StandardCharsets.UTF_8.name());
-            if (fromAddress != null && !fromAddress.isBlank()) {
-                helper.setFrom(fromAddress);
-            }
-            helper.setTo(recipients);
-            helper.setSubject(SUBJECT);
-            helper.setText(buildPlainText(sorted, evaluatedAt), buildHtml(sorted, evaluatedAt));
-            mailSender.send(message);
+            brevoEmailService.send(recipients, SUBJECT, buildHtml(sorted, evaluatedAt), true);
             log.info("[STOCK-ALERT] Notificación {} enviada a {} destinatario(s) ({} ingrediente(s))",
-                    notification.getId(), recipients.length, sorted.size());
+                    notification.getId(), recipients.size(), sorted.size());
             return new SendResult(true, null);
         } catch (Exception e) {
             log.error("[STOCK-ALERT] Falló el envío de la notificación {}: {}", notification.getId(), e.getMessage());
@@ -76,31 +58,14 @@ public class StockAlertEmailService {
         }
     }
 
-    private String[] parseRecipients(String rawRecipients) {
+    private List<String> parseRecipients(String rawRecipients) {
         if (rawRecipients == null || rawRecipients.isBlank()) {
-            return new String[0];
+            return List.of();
         }
-        return java.util.Arrays.stream(rawRecipients.split(","))
+        return Arrays.stream(rawRecipients.split(","))
                 .map(String::trim)
                 .filter(email -> !email.isEmpty())
-                .toArray(String[]::new);
-    }
-
-    private String buildPlainText(List<StockNotificationItem> items, Instant evaluatedAt) {
-        StringBuilder text = new StringBuilder();
-        text.append(SUBJECT).append("\n\n");
-        text.append("Se detectaron ").append(items.size())
-                .append(" ingrediente(s) con stock por debajo del mínimo:\n");
-        for (StockNotificationItem item : items) {
-            text.append("- ").append(item.getIngredientName())
-                    .append(" | stock actual: ").append(item.getCurrentStock().toPlainString())
-                    .append(" | unidad: ").append(item.getUnitAbbreviation())
-                    .append(" | stock mínimo: ").append(item.getMinimumStock().toPlainString())
-                    .append('\n');
-        }
-        text.append("\nFecha y hora de la evaluación: ").append(EVALUATION_DATE.format(evaluatedAt)).append('\n');
-        text.append("Revise las necesidades de compra de estos ingredientes.\n");
-        return text.toString();
+                .toList();
     }
 
     private String buildHtml(List<StockNotificationItem> items, Instant evaluatedAt) {
